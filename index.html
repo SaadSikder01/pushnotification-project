@@ -3,218 +3,831 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Nudge — চ্যাট টেস্ট</title>
+  <title>Esara — Push Notifications, Made Simple</title>
+  <link rel="icon" href="icon.png">
   <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; padding: 16px; background: #f5f5f7; min-height: 100vh; }
-    h2 { margin: 0 0 16px; color: #1a1a1a; font-size: 20px; }
-    .card { background: white; padding: 16px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.06); margin-bottom: 14px; }
-    label { font-size: 13px; color: #555; display: block; margin-bottom: 4px; margin-top: 8px; }
-    input { width: 100%; padding: 10px; margin-bottom: 8px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
-    button { width: 100%; padding: 12px; background: #3ecf8e; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; }
-    button:hover { background: #2eb877; }
-    button:disabled { background: #ccc; cursor: not-allowed; }
-    .secondary { background: #6c757d; }
-    .secondary:hover { background: #5a6268; }
-    #status { padding: 10px; border-radius: 8px; font-size: 13px; margin-top: 8px; }
-    .status-ok { background: #d4edda; color: #155724; }
-    .status-err { background: #f8d7da; color: #721c24; }
-    .status-info { background: #d1ecf1; color: #0c5460; }
-    #messages { min-height: 100px; max-height: 300px; overflow-y: auto; padding: 10px; background: #f9f9f9; border-radius: 8px; margin: 10px 0; font-size: 14px; }
-    #messages .msg { padding: 6px 10px; margin: 4px 0; border-radius: 8px; }
-    #messages .me { background: #dcf8c6; text-align: right; }
-    .pill { display: inline-block; background: #e7f3ff; color: #0056b3; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-family: monospace; }
+    :root {
+      --bg: #0a0a0f;
+      --bg-elevated: #0f0f17;
+      --bg-card: #14141c;
+      --bg-input: #0a0a12;
+      --border: #23232d;
+      --border-hover: #33333f;
+      --text: #e6edf3;
+      --text-muted: #8b949e;
+      --text-dim: #6e7681;
+      --accent: #3ecf8e;
+      --accent-hover: #34b37e;
+      --accent-soft: rgba(62, 207, 142, 0.12);
+      --danger: #f85149;
+      --danger-soft: rgba(248, 81, 73, 0.1);
+      --warning: #d29922;
+      --success: #3fb950;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', Roboto, sans-serif;
+      background: radial-gradient(ellipse at top, #12121a 0%, #0a0a0f 60%);
+      background-attachment: fixed;
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ---------- Screens ---------- */
+    .screen { display: none; min-height: 100vh; }
+    .screen.active { display: block; }
+
+    /* ---------- Logo / Brand ---------- */
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand img {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      object-fit: cover;
+    }
+    .brand-name {
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    /* ---------- Auth Screen ---------- */
+    .auth-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px 16px;
+    }
+    .auth-logo {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-bottom: 28px;
+      text-align: center;
+    }
+    .auth-logo img {
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+      margin-bottom: 14px;
+      object-fit: cover;
+      box-shadow: 0 8px 32px rgba(62, 207, 142, 0.15);
+    }
+    .auth-logo h1 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      margin-bottom: 4px;
+    }
+    .auth-logo p {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .auth-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 24px;
+      background: var(--bg-input);
+      padding: 4px;
+      border-radius: 10px;
+    }
+    .tab {
+      flex: 1;
+      padding: 10px 12px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 500;
+      font-size: 0.9rem;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+    .tab.active {
+      background: var(--bg-elevated);
+      color: var(--text);
+    }
+
+    /* Forms */
+    .form-group {
+      margin-bottom: 16px;
+    }
+    .form-label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .form-input {
+      width: 100%;
+      padding: 11px 14px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 0.9rem;
+      font-family: inherit;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .form-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .form-input::placeholder {
+      color: var(--text-dim);
+    }
+
+    /* Developer Type Radio Cards */
+    .dev-types {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .dev-type {
+      cursor: pointer;
+      position: relative;
+    }
+    .dev-type input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .dev-type span {
+      display: block;
+      text-align: center;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.82rem;
+      background: var(--bg-input);
+      color: var(--text-muted);
+      transition: all 0.15s;
+      font-weight: 500;
+    }
+    .dev-type:hover span {
+      border-color: var(--border-hover);
+      color: var(--text);
+    }
+    .dev-type input:checked + span {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      padding: 12px 20px;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #05130a;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .btn-secondary {
+      background: var(--bg-input);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--border-hover);
+    }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-muted);
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+    .btn-ghost:hover {
+      color: var(--text);
+      border-color: var(--border-hover);
+    }
+
+    /* Status messages */
+    .status {
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      margin-top: 12px;
+      display: none;
+    }
+    .status:not(:empty) { display: block; }
+    .status-info { background: rgba(56, 139, 253, 0.1); color: #6cb6ff; }
+    .status-ok { background: rgba(63, 185, 80, 0.1); color: var(--success); }
+    .status-err { background: var(--danger-soft); color: var(--danger); }
+
+    /* ---------- Dashboard ---------- */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 24px;
+      background: rgba(20, 20, 28, 0.7);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .user-area {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .user-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), #2a9d6e);
+      color: #05130a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1rem;
+      text-transform: uppercase;
+    }
+    .user-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.3;
+    }
+    .user-name {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .user-role {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 32px 24px;
+    }
+
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .page-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .page-subtitle {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-top: 2px;
+    }
+    .btn-new-project {
+      padding: 10px 18px;
+      background: var(--accent);
+      color: #05130a;
+      border: none;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-new-project:hover {
+      background: var(--accent-hover);
+    }
+
+    /* Projects grid */
+    .projects-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .project-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .project-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), transparent);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .project-card:hover {
+      border-color: var(--border-hover);
+      transform: translateY(-2px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
+    }
+    .project-card:hover::before {
+      opacity: 1;
+    }
+    .project-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .project-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .status-ready {
+      background: rgba(63, 185, 80, 0.12);
+      color: var(--success);
+    }
+    .status-pending {
+      background: rgba(210, 153, 34, 0.12);
+      color: var(--warning);
+    }
+    .project-id {
+      font-family: 'SF Mono', Monaco, monospace;
+      font-size: 0.82rem;
+      color: var(--text);
+      margin-bottom: 6px;
+      font-weight: 600;
+      word-break: break-all;
+    }
+    .project-date {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+    }
+
+    /* Empty state */
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 60px 20px;
+      background: var(--bg-card);
+      border: 2px dashed var(--border);
+      border-radius: 14px;
+    }
+    .empty-state h3 {
+      font-size: 1.05rem;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+    .empty-state p {
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      margin-bottom: 20px;
+    }
+
+    /* ---------- Modals ---------- */
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+    }
+    .modal.open {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(4px);
+    }
+    .modal-content {
+      position: relative;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      max-width: 540px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
+      animation: modalIn 0.2s ease;
+    }
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .modal-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+    .modal-close {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.5rem;
+      cursor: pointer;
+      padding: 0 4px;
+      line-height: 1;
+      transition: color 0.15s;
+    }
+    .modal-close:hover {
+      color: var(--text);
+    }
+
+    /* Detail rows */
+    .detail-section {
+      margin-bottom: 20px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .detail-section:last-child {
+      border-bottom: none;
+      margin-bottom: 0;
+      padding-bottom: 0;
+    }
+    .detail-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 8px;
+    }
+    .detail-heading {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .detail-desc {
+      font-size: 0.83rem;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      line-height: 1.5;
+    }
+    .copy-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+    }
+    .copy-box code {
+      flex: 1;
+      font-family: 'SF Mono', Monaco, monospace;
+      font-size: 0.8rem;
+      color: var(--text);
+      word-break: break-all;
+      min-width: 0;
+    }
+    .copy-btn {
+      background: var(--accent);
+      color: #05130a;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+    .copy-btn:hover {
+      background: var(--accent-hover);
+    }
+    .gs-status {
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      margin-bottom: 12px;
+    }
+    .gs-status-ok { background: rgba(63, 185, 80, 0.1); color: var(--success); }
+    .gs-status-warn { background: rgba(210, 153, 34, 0.1); color: var(--warning); }
+
+    .file-input {
+      width: 100%;
+      padding: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.85rem;
+      font-family: inherit;
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+    .file-input::file-selector-button {
+      background: var(--bg-elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.82rem;
+      margin-right: 10px;
+    }
+
+    /* Loading spinner */
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Responsive */
+    @media (max-width: 640px) {
+      .topbar { padding: 12px 16px; }
+      .container { padding: 20px 16px; }
+      .user-meta { display: none; }
+      .dev-types { grid-template-columns: 1fr 1fr; }
+      .page-title { font-size: 1.25rem; }
+    }
   </style>
 </head>
 <body>
 
-  <h2>🥂 Nudge চ্যাট টেস্ট</h2>
+  <!-- ══════════════ AUTH SCREEN ══════════════ -->
+  <div id="authScreen" class="screen active">
+    <div class="auth-wrapper">
+      <div class="auth-logo">
+        <img src="icon.png" alt="Esara" onerror="this.style.display='none'">
+        <h1>Esara</h1>
+        <p>Push notifications, made simple.</p>
+      </div>
 
-  <div class="card">
-    <label>আপনার User ID (একবার সেট করলেই হবে)</label>
-    <input id="myUserId" placeholder="user_456" value="user_789">
-    <button onclick="saveMyUserId()">সেভ করো</button>
-    <div id="status" class="status-info">অপেক্ষা করছে...</div>
-  </div>
+      <div class="auth-card">
+        <div class="tabs">
+          <button class="tab active" data-tab="signin" onclick="switchTab('signin')">Sign In</button>
+          <button class="tab" data-tab="signup" onclick="switchTab('signup')">Sign Up</button>
+        </div>
 
-  <div class="card" id="chat" data-recipient-id="user_456">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-      <strong>চ্যাট</strong>
-      <span class="pill" id="recipientPill">প্রাপক: user_456</span>
+        <!-- Sign In Form -->
+        <form id="signinForm" onsubmit="handleLogin(event)">
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input id="loginEmail" type="email" class="form-input" placeholder="you@example.com" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password</label>
+            <input id="loginPassword" type="password" class="form-input" placeholder="Your password" required>
+          </div>
+          <button type="submit" class="btn btn-primary" id="loginBtn">Sign In</button>
+          <div id="loginStatus" class="status"></div>
+        </form>
+
+        <!-- Sign Up Form -->
+        <form id="signupForm" onsubmit="handleSignup(event)" style="display:none;">
+          <div class="form-group">
+            <label class="form-label">Full Name</label>
+            <input id="signupName" type="text" class="form-input" placeholder="Rahim Uddin" required minlength="2">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input id="signupEmail" type="email" class="form-input" placeholder="you@example.com" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password</label>
+            <input id="signupPassword" type="password" class="form-input" placeholder="Min. 6 characters" required minlength="6">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Confirm Password</label>
+            <input id="signupConfirm" type="password" class="form-input" placeholder="Re-type password" required minlength="6">
+          </div>
+          <div class="form-group">
+            <label class="form-label">I am a...</label>
+            <div class="dev-types">
+              <label class="dev-type">
+                <input type="radio" name="devType" value="android" checked>
+                <span>Android</span>
+              </label>
+              <label class="dev-type">
+                <input type="radio" name="devType" value="ios">
+                <span>iOS</span>
+              </label>
+              <label class="dev-type">
+                <input type="radio" name="devType" value="web">
+                <span>Web</span>
+              </label>
+              <label class="dev-type">
+                <input type="radio" name="devType" value="fullstack">
+                <span>Full-Stack</span>
+              </label>
+              <label class="dev-type">
+                <input type="radio" name="devType" value="crossplatform">
+                <span>Cross-Platform</span>
+              </label>
+              <label class="dev-type">
+                <input type="radio" name="devType" value="other">
+                <span>Other</span>
+              </label>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary" id="signupBtn" style="margin-top:8px;">Create Account</button>
+          <div id="signupStatus" class="status"></div>
+        </form>
+      </div>
     </div>
-    <label>প্রাপকের User ID</label>
-    <input id="recipientInput" placeholder="user_456" value="user_456" oninput="updateRecipient()">
-    <div id="messages"></div>
-    <input id="message" placeholder="মেসেজ লিখুন...">
-    <button id="sendBtn">পাঠাও (.nudge())</button>
   </div>
 
-  <div class="card">
-    <label>ডিভাইস FCM টোকেন (অটো পূরণ হবে)</label>
-    <input id="fcmTokenDisplay" readonly placeholder="অপেক্ষা করছে...">
-    <button class="secondary" onclick="copyToken()">টোকেন কপি করো</button>
+  <!-- ══════════════ DASHBOARD SCREEN ══════════════ -->
+  <div id="dashboardScreen" class="screen">
+    <header class="topbar">
+      <div class="brand">
+        <img src="icon.png" alt="Esara" onerror="this.style.display='none'">
+        <span class="brand-name">Esara</span>
+      </div>
+      <div class="user-area">
+        <div class="user-avatar" id="userAvatar">E</div>
+        <div class="user-meta">
+          <div class="user-name" id="userName">Loading...</div>
+          <div class="user-role" id="userRole"></div>
+        </div>
+        <button class="btn-ghost" onclick="handleLogout()">Logout</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Your Projects</h1>
+          <p class="page-subtitle">Manage your push notification projects</p>
+        </div>
+        <button class="btn-new-project" onclick="openCreateModal()">
+          <span style="font-size:1.1rem;">+</span> New Project
+        </button>
+      </div>
+
+      <div id="projectsGrid" class="projects-grid">
+        <div class="empty-state">
+          <h3>Loading projects...</h3>
+        </div>
+      </div>
+    </main>
   </div>
 
-  <!-- 🔧 NUDGE কনফিগ -->
-  <script>
-    window.__NUDGE_CONFIG__ = {
-      appId: 'app_db7907f9c564',
-      publicKey: 'pub_ea0958c32ae349748213d11249358007371c6e98d5f24599',
-      apiUrl: 'https://drfpmrldruqdsjupmonu.supabase.co/functions/v1'
-    };
-  </script>
+  <!-- ══════════════ CREATE PROJECT MODAL ══════════════ -->
+  <div id="createModal" class="modal">
+    <div class="modal-backdrop" onclick="closeCreateModal()"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title">New Project</h2>
+        <button class="modal-close" onclick="closeCreateModal()">×</button>
+      </div>
 
-  <!-- 📦 Nudge SDK -->
-  <script src="push.js"></script>
+      <div class="detail-desc" style="margin-bottom:16px;">
+        Upload your Firebase Service Account JSON. You can download it from
+        <strong>Firebase Console → Project Settings → Service Accounts → Generate new private key</strong>.
+      </div>
 
-  <!-- 🔌 অ্যাপ লজিক (module নয়, সাধারণ script) -->
-  <script>
-    // ---- হেল্পার: status দেখানো ----
-    function showStatus(msg, cls) {
-      const el = document.getElementById('status');
-      el.textContent = msg;
-      el.className = 'status-' + cls;
-    }
+      <input id="firebaseFile" type="file" accept=".json" class="file-input">
+      <button class="btn btn-primary" id="createBtn" onclick="handleCreateProject()">Create Project</button>
+      <div id="createStatus" class="status"></div>
+    </div>
+  </div>
 
-    // ---- নিজের User ID সেভ ----
-    function saveMyUserId() {
-      console.log('[App] Save button clicked');
-      const uid = document.getElementById('myUserId').value.trim();
-      if (!uid) {
-        showStatus('❌ User ID দাও', 'err');
-        return;
-      }
-      localStorage.setItem('user_id', uid);
-      showStatus('✅ User ID সেভ হয়েছে: ' + uid, 'ok');
+  <!-- ══════════════ PROJECT DETAIL MODAL ══════════════ -->
+  <div id="detailModal" class="modal">
+    <div class="modal-backdrop" onclick="closeDetailModal()"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title">Project Details</h2>
+        <button class="modal-close" onclick="closeDetailModal()">×</button>
+      </div>
 
-      // টোকেন আগে পেয়ে থাকলে আবার register করো
-      const token = localStorage.getItem('__nudge_fcm_token');
-      if (token && window.__nudgeRegister) {
-        window.__nudgeRegister(token);
-      }
-    }
+      <div class="detail-section">
+        <div class="detail-label">App ID</div>
+        <div class="copy-box">
+          <code id="detailAppId"></code>
+          <button class="copy-btn" onclick="copyText('detailAppId', this)">Copy</button>
+        </div>
+      </div>
 
-    // ---- প্রাপক আপডেট ----
-    function updateRecipient() {
-      const rid = document.getElementById('recipientInput').value.trim();
-      document.getElementById('chat').dataset.recipientId = rid;
-      document.getElementById('recipientPill').textContent = 'প্রাপক: ' + rid;
-    }
+      <div class="detail-section">
+        <div class="detail-label">Public Key</div>
+        <div class="copy-box">
+          <code id="detailPublicKey"></code>
+          <button class="copy-btn" onclick="copyText('detailPublicKey', this)">Copy</button>
+        </div>
+      </div>
 
-    // ---- টোকেন কপি ----
-    function copyToken() {
-      const t = document.getElementById('fcmTokenDisplay').value;
-      if (!t) return;
-      navigator.clipboard.writeText(t).then(() => {
-        showStatus('✅ টোকেন কপি হয়েছে', 'ok');
-      });
-    }
+      <div class="detail-section">
+        <div class="detail-heading">Google Services JSON</div>
+        <div class="detail-desc">
+          Required for Android push notifications. Download from
+          <strong>Firebase Console → Project Settings → Your apps → Android app → google-services.json</strong>.
+        </div>
+        <div id="gsStatusBox" class="gs-status"></div>
+        <input id="gsFile" type="file" accept=".json" class="file-input">
+        <button class="btn btn-primary" id="gsUploadBtn" onclick="handleUploadGoogleServices()">Upload</button>
+        <div id="gsUploadStatus" class="status"></div>
+      </div>
 
-    // ---- FCM ইনিশিয়ালাইজ ----
-    async function initPush() {
-      console.log('[App] initPush শুরু');
+      <div class="detail-section">
+        <div class="detail-heading">Integration Script</div>
+        <div class="detail-desc">Add this script tag before <code>&lt;/body&gt;</code> in your HTML.</div>
+        <div class="copy-box">
+          <code id="detailScriptTag"></code>
+          <button class="copy-btn" onclick="copyText('detailScriptTag', this)">Copy</button>
+        </div>
+      </div>
 
-      // Capacitor এভেলেবল কি না চেক
-      if (!window.Capacitor || !window.Capacitor.Plugins) {
-        console.warn('[App] Capacitor নেই—ব্রাউজারে চলছে, FCM বন্ধ');
-        showStatus('ℹ️ ব্রাউজারে FCM কাজ করবে না। অ্যাপে চালান।', 'info');
-        return;
-      }
+      <div class="detail-section">
+        <div class="detail-heading">CLI Auto-Setup</div>
+        <div class="detail-desc">Run this in your project folder to auto-configure everything.</div>
+        <div class="copy-box">
+          <code id="detailCliCmd">npx esara-cli init</code>
+          <button class="copy-btn" onclick="copyText('detailCliCmd', this)">Copy</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
-      const { PushNotifications } = window.Capacitor.Plugins;
-      if (!PushNotifications) {
-        console.warn('[App] PushNotifications প্লাগইন পাওয়া যায়নি');
-        showStatus('⚠️ PushNotifications প্লাগইন লোড হয়নি', 'err');
-        return;
-      }
-
-      try {
-        // পারমিশন
-        let perm = await PushNotifications.checkPermissions();
-        if (perm.receive === 'prompt') {
-          perm = await PushNotifications.requestPermissions();
-        }
-        if (perm.receive !== 'granted') {
-          showStatus('❌ নোটিফিকেশন পারমিশন দেওয়া হয়নি—Settings থেকে চালু করো', 'err');
-          return;
-        }
-
-        // টোকেন রিসিভ
-        PushNotifications.addListener('registration', async (token) => {
-          console.log('[App] FCM Token:', token.value);
-          localStorage.setItem('__nudge_fcm_token', token.value);
-          document.getElementById('fcmTokenDisplay').value = token.value;
-
-          if (window.__nudgeRegister) {
-            showStatus('⏳ ডিভাইস রেজিস্টার হচ্ছে...', 'info');
-            await window.__nudgeRegister(token.value);
-            showStatus('✅ ডিভাইস রেজিস্টার সফল! এখন ব্রাউজার থেকে পুশ পাঠাও।', 'ok');
-          }
-        });
-
-        PushNotifications.addListener('registrationError', (err) => {
-          console.error('[App] FCM Error:', err);
-          showStatus('❌ FCM এরর: ' + JSON.stringify(err), 'err');
-        });
-
-        PushNotifications.addListener('pushNotificationReceived', (notif) => {
-          console.log('[App] Push received:', notif);
-          const msgs = document.getElementById('messages');
-          msgs.innerHTML += `<div class="msg">🔔 ${notif.title}: ${notif.body}</div>`;
-        });
-
-        // টোকেন নাও
-        await PushNotifications.register();
-        console.log('[App] PushNotifications.register() কল হয়েছে');
-
-      } catch (err) {
-        console.error('[App] initPush error:', err);
-        showStatus('❌ FCM চালু করা যায়নি: ' + err.message, 'err');
-      }
-    }
-
-    // ---- সেন্ড বাটন ----
-    document.getElementById('sendBtn').addEventListener('click', async () => {
-      const input = document.getElementById('message');
-      const msgs = document.getElementById('messages');
-      const msg = input.value.trim();
-      if (!msg) return;
-
-      msgs.innerHTML += `<div class="msg me">👤 আমি: ${msg}</div>`;
-      input.value = '';
-      msgs.scrollTop = msgs.scrollHeight;
-
-      const result = await document.getElementById('sendBtn').nudge();
-
-      if (result && result.success) {
-        msgs.innerHTML += `<div class="msg" style="background:#e7f3ff;font-size:12px;color:#0056b3;">
-          ✓ পুশ পাঠানো হয়েছে (সফল: ${result.sent}, ব্যর্থ: ${result.failed})
-        </div>`;
-      } else {
-        msgs.innerHTML += `<div class="msg" style="background:#f8d7da;font-size:12px;color:#721c24;">
-          ✗ পুশ ব্যর্থ: ${result?.error || 'Unknown'}
-        </div>`;
-      }
-      msgs.scrollTop = msgs.scrollHeight;
-    });
-
-    // ---- পেজ লোড ----
-    window.addEventListener('load', async () => {
-      console.log('[App] পেজ লোড হয়েছে');
-      const saved = localStorage.getItem('user_id');
-      if (saved) {
-        document.getElementById('myUserId').value = saved;
-      } else {
-        localStorage.setItem('user_id', 'user_789');
-      }
-
-      try {
-        await initPush();
-      } catch (err) {
-        console.error('[App] Load error:', err);
-      }
-    });
-  </script>
-
+  <script type="module" src="app.js"></script>
 </body>
 </html>
