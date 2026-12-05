@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nudge — চ্যাট টেস্ট</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 16px; background: #f5f5f7; min-height: 100vh; }
+    h2 { margin: 0 0 16px; color: #1a1a1a; font-size: 20px; }
+    .card { background: white; padding: 16px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.06); margin-bottom: 14px; }
+    label { font-size: 13px; color: #555; display: block; margin-bottom: 4px; margin-top: 8px; }
+    input { width: 100%; padding: 10px; margin-bottom: 8px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
+    button { width: 100%; padding: 12px; background: #3ecf8e; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    button:hover { background: #2eb877; }
+    button:disabled { background: #ccc; cursor: not-allowed; }
+    .secondary { background: #6c757d; }
+    .secondary:hover { background: #5a6268; }
+    #status { padding: 10px; border-radius: 8px; font-size: 13px; margin-top: 8px; }
+    .status-ok { background: #d4edda; color: #155724; }
+    .status-err { background: #f8d7da; color: #721c24; }
+    .status-info { background: #d1ecf1; color: #0c5460; }
+    #messages { min-height: 100px; max-height: 300px; overflow-y: auto; padding: 10px; background: #f9f9f9; border-radius: 8px; margin: 10px 0; font-size: 14px; }
+    #messages .msg { padding: 6px 10px; margin: 4px 0; border-radius: 8px; }
+    #messages .me { background: #dcf8c6; text-align: right; }
+    .pill { display: inline-block; background: #e7f3ff; color: #0056b3; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-family: monospace; }
+  </style>
+</head>
+<body>
+
+  <h2>🥂 Nudge চ্যাট টেস্ট</h2>
+
+  <div class="card">
+    <label>আপনার User ID (একবার সেট করলেই হবে)</label>
+    <input id="myUserId" placeholder="user_456" value="user_789">
+    <button onclick="saveMyUserId()">সেভ করো</button>
+    <div id="status" class="status-info">অপেক্ষা করছে...</div>
+  </div>
+
+  <div class="card" id="chat" data-recipient-id="user_456">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <strong>চ্যাট</strong>
+      <span class="pill" id="recipientPill">প্রাপক: user_456</span>
+    </div>
+    <label>প্রাপকের User ID</label>
+    <input id="recipientInput" placeholder="user_456" value="user_456" oninput="updateRecipient()">
+    <div id="messages"></div>
+    <input id="message" placeholder="মেসেজ লিখুন...">
+    <button id="sendBtn">পাঠাও (.nudge())</button>
+  </div>
+
+  <div class="card">
+    <label>ডিভাইস FCM টোকেন (অটো পূরণ হবে)</label>
+    <input id="fcmTokenDisplay" readonly placeholder="অপেক্ষা করছে...">
+    <button class="secondary" onclick="copyToken()">টোকেন কপি করো</button>
+  </div>
+
+  <!-- 🔧 NUDGE কনফিগ -->
+  <script>
+    window.__NUDGE_CONFIG__ = {
+      appId: 'app_db7907f9c564',
+      publicKey: 'pub_ea0958c32ae349748213d11249358007371c6e98d5f24599',
+      apiUrl: 'https://drfpmrldruqdsjupmonu.supabase.co/functions/v1'
+    };
+  </script>
+
+  <!-- 📦 Nudge SDK -->
+  <script src="push.js"></script>
+
+  <!-- 🔌 অ্যাপ লজিক (module নয়, সাধারণ script) -->
+  <script>
+    // ---- হেল্পার: status দেখানো ----
+    function showStatus(msg, cls) {
+      const el = document.getElementById('status');
+      el.textContent = msg;
+      el.className = 'status-' + cls;
+    }
+
+    // ---- নিজের User ID সেভ ----
+    function saveMyUserId() {
+      console.log('[App] Save button clicked');
+      const uid = document.getElementById('myUserId').value.trim();
+      if (!uid) {
+        showStatus('❌ User ID দাও', 'err');
+        return;
+      }
+      localStorage.setItem('user_id', uid);
+      showStatus('✅ User ID সেভ হয়েছে: ' + uid, 'ok');
+
+      // টোকেন আগে পেয়ে থাকলে আবার register করো
+      const token = localStorage.getItem('__nudge_fcm_token');
+      if (token && window.__nudgeRegister) {
+        window.__nudgeRegister(token);
+      }
+    }
+
+    // ---- প্রাপক আপডেট ----
+    function updateRecipient() {
+      const rid = document.getElementById('recipientInput').value.trim();
+      document.getElementById('chat').dataset.recipientId = rid;
+      document.getElementById('recipientPill').textContent = 'প্রাপক: ' + rid;
+    }
+
+    // ---- টোকেন কপি ----
+    function copyToken() {
+      const t = document.getElementById('fcmTokenDisplay').value;
+      if (!t) return;
+      navigator.clipboard.writeText(t).then(() => {
+        showStatus('✅ টোকেন কপি হয়েছে', 'ok');
+      });
+    }
+
+    // ---- FCM ইনিশিয়ালাইজ ----
+    async function initPush() {
+      console.log('[App] initPush শুরু');
+
+      // Capacitor এভেলেবল কি না চেক
+      if (!window.Capacitor || !window.Capacitor.Plugins) {
+        console.warn('[App] Capacitor নেই—ব্রাউজারে চলছে, FCM বন্ধ');
+        showStatus('ℹ️ ব্রাউজারে FCM কাজ করবে না। অ্যাপে চালান।', 'info');
+        return;
+      }
+
+      const { PushNotifications } = window.Capacitor.Plugins;
+      if (!PushNotifications) {
+        console.warn('[App] PushNotifications প্লাগইন পাওয়া যায়নি');
+        showStatus('⚠️ PushNotifications প্লাগইন লোড হয়নি', 'err');
+        return;
+      }
+
+      try {
+        // পারমিশন
+        let perm = await PushNotifications.checkPermissions();
+        if (perm.receive === 'prompt') {
+          perm = await PushNotifications.requestPermissions();
+        }
+        if (perm.receive !== 'granted') {
+          showStatus('❌ নোটিফিকেশন পারমিশন দেওয়া হয়নি—Settings থেকে চালু করো', 'err');
+          return;
+        }
+
+        // টোকেন রিসিভ
+        PushNotifications.addListener('registration', async (token) => {
+          console.log('[App] FCM Token:', token.value);
+          localStorage.setItem('__nudge_fcm_token', token.value);
+          document.getElementById('fcmTokenDisplay').value = token.value;
+
+          if (window.__nudgeRegister) {
+            showStatus('⏳ ডিভাইস রেজিস্টার হচ্ছে...', 'info');
+            await window.__nudgeRegister(token.value);
+            showStatus('✅ ডিভাইস রেজিস্টার সফল! এখন ব্রাউজার থেকে পুশ পাঠাও।', 'ok');
+          }
+        });
+
+        PushNotifications.addListener('registrationError', (err) => {
+          console.error('[App] FCM Error:', err);
+          showStatus('❌ FCM এরর: ' + JSON.stringify(err), 'err');
+        });
+
+        PushNotifications.addListener('pushNotificationReceived', (notif) => {
+          console.log('[App] Push received:', notif);
+          const msgs = document.getElementById('messages');
+          msgs.innerHTML += `<div class="msg">🔔 ${notif.title}: ${notif.body}</div>`;
+        });
+
+        // টোকেন নাও
+        await PushNotifications.register();
+        console.log('[App] PushNotifications.register() কল হয়েছে');
+
+      } catch (err) {
+        console.error('[App] initPush error:', err);
+        showStatus('❌ FCM চালু করা যায়নি: ' + err.message, 'err');
+      }
+    }
+
+    // ---- সেন্ড বাটন ----
+    document.getElementById('sendBtn').addEventListener('click', async () => {
+      const input = document.getElementById('message');
+      const msgs = document.getElementById('messages');
+      const msg = input.value.trim();
+      if (!msg) return;
+
+      msgs.innerHTML += `<div class="msg me">👤 আমি: ${msg}</div>`;
+      input.value = '';
+      msgs.scrollTop = msgs.scrollHeight;
+
+      const result = await document.getElementById('sendBtn').nudge();
+
+      if (result && result.success) {
+        msgs.innerHTML += `<div class="msg" style="background:#e7f3ff;font-size:12px;color:#0056b3;">
+          ✓ পুশ পাঠানো হয়েছে (সফল: ${result.sent}, ব্যর্থ: ${result.failed})
+        </div>`;
+      } else {
+        msgs.innerHTML += `<div class="msg" style="background:#f8d7da;font-size:12px;color:#721c24;">
+          ✗ পুশ ব্যর্থ: ${result?.error || 'Unknown'}
+        </div>`;
+      }
+      msgs.scrollTop = msgs.scrollHeight;
+    });
+
+    // ---- পেজ লোড ----
+    window.addEventListener('load', async () => {
+      console.log('[App] পেজ লোড হয়েছে');
+      const saved = localStorage.getItem('user_id');
+      if (saved) {
+        document.getElementById('myUserId').value = saved;
+      } else {
+        localStorage.setItem('user_id', 'user_789');
+      }
+
+      try {
+        await initPush();
+      } catch (err) {
+        console.error('[App] Load error:', err);
+      }
+    });
+  </script>
+
+</body>
+</html>
