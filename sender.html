@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Esara — Sender</title>
+  <link rel="icon" href="icon.png">
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --bg-card: #14141c;
+      --bg-input: #0a0a12;
+      --border: #23232d;
+      --text: #e6edf3;
+      --text-muted: #8b949e;
+      --accent: #3ecf8e;
+      --accent-hover: #34b37e;
+      --success: #3fb950;
+      --danger: #f85149;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 24px 16px;
+      background: radial-gradient(ellipse at top, #12121a 0%, #0a0a0f 60%);
+      background-attachment: fixed;
+      color: var(--text);
+      min-height: 100vh;
+    }
+    h2 {
+      margin: 0 0 6px;
+      font-size: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 20px;
+      border-radius: 14px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    }
+    label {
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      display: block;
+      margin-top: 12px;
+      margin-bottom: 6px;
+    }
+    input {
+      width: 100%;
+      padding: 11px 14px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 0.9rem;
+      font-family: inherit;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(62, 207, 142, 0.12);
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      margin-top: 16px;
+      background: var(--accent);
+      color: #05130a;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s;
+    }
+    button:hover:not(:disabled) { background: var(--accent-hover); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .status {
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-top: 14px;
+      font-size: 0.85rem;
+      display: none;
+    }
+    .status:not(:empty) { display: block; }
+    .status-info { background: rgba(56, 139, 253, 0.1); color: #6cb6ff; }
+    .status-ok   { background: rgba(63, 185, 80, 0.12); color: var(--success); }
+    .status-err  { background: rgba(248, 81, 73, 0.1); color: var(--danger); }
+    pre {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      overflow-x: auto;
+      margin-top: 12px;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .hint {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 16px;
+      line-height: 1.6;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .hint code {
+      background: var(--bg-input);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+
+  <h2>🥂 Esara Sender</h2>
+  <p class="subtitle">Send a push notification from browser to your app.</p>
+
+  <div class="card">
+    <label>App ID</label>
+    <input id="appId" placeholder="app_db7907f9c564" value="app_db7907f9c564">
+
+    <label>Public Key</label>
+    <input id="publicKey" placeholder="pub_xxx" value="pub_ea0958c32ae349748213d11249358007371c6e98d5f24599">
+
+    <label>Recipient User ID</label>
+    <input id="recipientId" placeholder="user_789" value="user_789">
+
+    <label>Message</label>
+    <input id="message" placeholder="Hello from Esara!" value="Hello from Esara!">
+
+    <label>Title (optional)</label>
+    <input id="title" placeholder="New message" value="New message">
+
+    <button id="sendBtn" onclick="send()">🚀 Send Push</button>
+    <div id="status" class="status"></div>
+    <pre id="result" style="display:none;"></pre>
+
+    <div class="hint">
+      <strong>💡 Tip:</strong> The recipient's user ID must match the one saved in your app.
+      Make sure your app is running and the FCM token is registered.
+    </div>
+  </div>
+
+  <script>
+    const FUNCTIONS_URL = 'https://drfpmrldruqdsjupmonu.supabase.co/functions/v1';
+
+    function setStatus(msg, type) {
+      const el = document.getElementById('status');
+      el.textContent = msg;
+      el.className = 'status' + (msg ? ' status-' + type : '');
+    }
+
+    async function send() {
+      const btn = document.getElementById('sendBtn');
+      const result = document.getElementById('result');
+      result.style.display = 'none';
+
+      const appId = document.getElementById('appId').value.trim();
+      const publicKey = document.getElementById('publicKey').value.trim();
+      const recipientId = document.getElementById('recipientId').value.trim();
+      const message = document.getElementById('message').value.trim();
+      const title = document.getElementById('title').value.trim() || 'New message';
+
+      if (!appId || !publicKey) {
+        setStatus('❌ App ID and Public Key are required', 'err');
+        return;
+      }
+      if (!recipientId || !message) {
+        setStatus('❌ Recipient ID and message are required', 'err');
+        return;
+      }
+
+      btn.disabled = true;
+      setStatus('⏳ Sending...', 'info');
+
+      try {
+        const res = await fetch(`${FUNCTIONS_URL}/sendPush`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            appId,
+            publicKey,
+            senderId: 'browser_sender',
+            recipientId,
+            message,
+            title,
+          }),
+        });
+
+        const data = await res.json();
+
+        if (data.success) {
+          setStatus(`✅ Sent! (success: ${data.sent}, failed: ${data.failed})`, 'ok');
+        } else {
+          setStatus('❌ ' + (data.error || 'Unknown error'), 'err');
+        }
+
+        result.style.display = 'block';
+        result.textContent = JSON.stringify(data, null, 2);
+
+      } catch (err) {
+        setStatus('❌ ' + err.message, 'err');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
