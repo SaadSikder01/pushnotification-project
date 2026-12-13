@@ -1,4 +1,4 @@
-// push.js v4 — smart auto-detect
+// push.js v5 — full auto-detect (localStorage.setItem লাগবে না)
 (function () {
   'use strict';
 
@@ -18,54 +18,74 @@
   }
 
   const { appId, publicKey, apiUrl } = CONFIG;
-  if (!appId || !publicKey) {
-    console.warn('[Esara] appId/publicKey missing');
-    return;
-  }
+  if (!appId || !publicKey) return console.warn('[Esara] appId/publicKey missing');
 
   const API = apiUrl;
+  let lastRegisteredUser = null;
+
+  function normalize(s) {
+    return String(s || '').trim().toLowerCase();
+  }
 
   // ═══ USER ID অটো-ডিটেক্ট ═══
   function getUserId() {
-    // ১. localStorage (সবচেয়ে নির্ভরযোগ্য)
+    // ১. localStorage (explicit override থাকলে সেটা প্রায়োরিটি)
     const stored = localStorage.getItem('user_id') || localStorage.getItem('userId');
     if (stored) return stored;
 
-    // ২. #me-label থেকে (@rahim → rahim)
+    // ২. #me-label
     const label = document.getElementById('me-label');
     if (label) {
-      const text = label.textContent.replace('@', '').trim();
-      if (text) return text;
+      const t = label.textContent.replace('@', '').trim();
+      if (t) return normalize(t);
     }
 
-    // ৩. body data-user-id
-    const bodyUid = document.body.dataset.userId;
-    if (bodyUid) return bodyUid;
+    // ৩. Username input (আপনার ক্ষেত্রে #myUsername)
+    const ids = ['myUsername', 'username', 'user-id', 'userId', 'my-user-id'];
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el?.value?.trim()) return normalize(el.value);
+    }
+
+    // ৪. Placeholder heuristic (username / ইউজারনেম)
+    for (const el of document.querySelectorAll('input[type="text"]')) {
+      const ph = (el.placeholder || '').toLowerCase();
+      if ((ph.includes('username') || ph.includes('ইউজারনেম')) &&
+          !ph.includes('search') && !ph.includes('খুঁজুন') &&
+          el.value?.trim()) {
+        return normalize(el.value);
+      }
+    }
 
     return null;
   }
 
   // ═══ RECIPIENT অটো-ডিটেক্ট ═══
   function getRecipientId() {
-    // ১. active friend button
     const active = document.querySelector('.friend.active');
     if (active) {
-      const text = active.textContent.replace('@', '').trim();
-      if (text) return text;
+      const t = active.textContent.replace('@', '').trim();
+      if (t) return normalize(t);
     }
 
-    // ২. data-recipient-id
-    const chat = document.getElementById('chat');
-    if (chat?.dataset.recipientId) return chat.dataset.recipientId;
+    const ids = ['friendUsername', 'friend-input', 'friend', 'to', 'recipient'];
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el?.value?.trim()) return normalize(el.value);
+    }
 
-    // ৩. localStorage (আপনার activeFriend)
+    for (const el of document.querySelectorAll('input[type="text"]')) {
+      const ph = (el.placeholder || '').toLowerCase();
+      if ((ph.includes('friend') || ph.includes('বন্ধু') || ph.includes('recipient')) &&
+          !ph.includes('search') && el.value?.trim()) {
+        return normalize(el.value);
+      }
+    }
+
     const stored = localStorage.getItem('active_recipient');
     if (stored) return stored;
 
-    // ৪. body data
-    if (document.body.dataset.recipientId) return document.body.dataset.recipientId;
-
-    return null;
+    return document.body.dataset.recipientId || null;
   }
 
   // ═══ MESSAGE অটো-ডিটেক্ট ═══
@@ -73,16 +93,13 @@
     const ids = ['message', 'msg-input', 'messageInput', 'input-message', 'chat-input'];
     for (const id of ids) {
       const el = document.getElementById(id);
-      if (el && el.value) return el.value.trim();
+      if (el?.value?.trim()) return el.value.trim();
     }
-    const textarea = document.querySelector('textarea');
-    if (textarea && textarea.value) return textarea.value.trim();
-    const input = document.querySelector('input[type="text"]:not([id*="user"])');
-    if (input && input.value) return input.value.trim();
+    const ta = document.querySelector('textarea');
+    if (ta?.value?.trim()) return ta.value.trim();
     return null;
   }
 
-  // ═══ DEVICE ID ═══
   function getDeviceId() {
     let id = localStorage.getItem('__esara_device_id');
     if (!id) {
@@ -93,13 +110,9 @@
     return id;
   }
 
-  // ═══ REGISTER ═══
-  async function registerDevice(fcmToken) {
-    const userId = getUserId();
-    if (!userId || !fcmToken) {
-      console.warn('[Esara] No user_id or token for registration');
-      return;
-    }
+  async function registerDevice(fcmToken, explicitUserId) {
+    const userId = explicitUserId || getUserId();
+    if (!userId || !fcmToken) return;
     try {
       const res = await fetch(`${API}/register`, {
         method: 'POST',
@@ -115,10 +128,54 @@
     }
   }
 
-  // ═══ AUTO FCM INIT ═══
+  async function tryRegister() {
+    const token = localStorage.getItem('__esara_fcm_token');
+    if (!token) return;
+    const userId = getUserId();
+    if (!userId) return;
+    if (lastRegisteredUser === userId) return; // already done
+    const result = await registerDevice(token, userId);
+    if (result?.success) lastRegisteredUser = userId;
+  }
+
+  let debounce = null;
+  function scheduleRegister() {
+    if (debounce) clearTimeout(debounce);
+    debounce = setTimeout(tryRegister, 300);
+  }
+
+  function setupUserWatcher() {
+    // username input
+    ['myUsername', 'username', 'user-id', 'userId', 'my-user-id'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('input', scheduleRegister);
+        el.addEventListener('change', scheduleRegister);
+      }
+    });
+
+    // login/connect button
+    ['connectBtn', 'loginBtn', 'login-btn', 'loginButton'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('click', () => setTimeout(scheduleRegister, 500));
+    });
+
+    // form submit
+    document.addEventListener('submit', () => setTimeout(scheduleRegister, 500));
+
+    // placeholder heuristic
+    document.querySelectorAll('input[type="text"]').forEach(el => {
+      const ph = (el.placeholder || '').toLowerCase();
+      if (ph.includes('username') || ph.includes('ইউজারনেম')) {
+        el.addEventListener('input', scheduleRegister);
+      }
+    });
+  }
+
   async function autoInit() {
     if (!window.Capacitor || !window.Capacitor.Plugins) {
       console.log('[Esara] Browser mode');
+      setupUserWatcher();
       return;
     }
     const { PushNotifications } = window.Capacitor.Plugins;
@@ -131,39 +188,33 @@
 
       PushNotifications.addListener('registration', async (token) => {
         localStorage.setItem('__esara_fcm_token', token.value);
-        await registerDevice(token.value);
+        await tryRegister();
       });
-      PushNotifications.addListener('registrationError', (err) => {
-        console.error('[Esara] ❌ FCM error:', err);
-      });
-      PushNotifications.addListener('pushNotificationReceived', (notif) => {
-        console.log('[Esara] 🔔 Push:', notif);
-      });
+      PushNotifications.addListener('registrationError', err =>
+        console.error('[Esara] ❌ FCM error:', err));
+      PushNotifications.addListener('pushNotificationReceived', notif =>
+        console.log('[Esara] 🔔 Push:', notif));
 
       await PushNotifications.register();
+      setupUserWatcher();
     } catch (err) {
       console.error('[Esara] ❌ Init error:', err);
     }
   }
 
-  // ═══ localStorage.user_id সেভ হলে অটো register ═══
-  const originalSetItem = localStorage.setItem.bind(localStorage);
-  localStorage.setItem = function (key, value) {
-    originalSetItem(key, value);
-    if (key === 'user_id' || key === 'active_recipient') {
-      const token = localStorage.getItem('__esara_fcm_token');
-      if (token && key === 'user_id') registerDevice(token);
-    }
+  // backward compat — কেউ manually setItem করলে
+  const _setItem = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = function (k, v) {
+    _setItem(k, v);
+    if (k === 'user_id' || k === 'userId') setTimeout(tryRegister, 100);
   };
 
   window.__esaraRegister = registerDevice;
 
-  // ═══ .esara() — ZERO CONFIG ═══
+  // ═══ .esara() ═══
   Element.prototype.esara = async function (options) {
     const opts = options || {};
-
-    // সব অটো-ডিটেক্ট (options দিলে সেটা প্রায়োরিটি পাবে)
-    const recipientId = opts.recipientId || opts.to || getRecipientId();
+    const recipientId = normalize(opts.recipientId || opts.to || getRecipientId());
     const message = opts.message || getMessage();
     const title = opts.title || 'New message';
     const senderId = opts.senderId || getUserId() || 'unknown';
@@ -191,8 +242,6 @@
     }
   };
 
-  // 🎬 AUTO START
   autoInit();
-
-  console.log('[Esara] 🥂 SDK v4 loaded — app:', appId);
+  console.log('[Esara] 🥂 SDK v5 loaded — app:', appId);
 })();
